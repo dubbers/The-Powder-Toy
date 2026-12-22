@@ -10,6 +10,7 @@
 #include "WallType.h"
 #include "graphics/gcache_item.h"
 #include "CustomGOLData.h"
+#include "elements/PIPE.h"
 #include <cstdint>
 #include <vector>
 #include <array>
@@ -158,8 +159,6 @@ public:
 	String ElementResolve(int type, int ctype) const;
 	String BasicParticleInfo(Particle const &sample_part) const;
 	int GetParticleType(ByteString type) const;
-	bool IsHeatInsulator(const Particle &p) const;
-	float HeatCapacityOf(const Particle &p) const;
 	float DestructibilityScore(int t) const;
 
 	bool IsElement(int type) const
@@ -170,6 +169,20 @@ public:
 	bool IsElementOrNone(int type) const
 	{
 		return (type >= 0 && type < PT_NUM && elements[type].Enabled);
+	}
+
+	// These two are called for every neighbour of every particle during heat transfer; keep them inlineable.
+	bool IsHeatInsulator(const Particle &p) const
+	{
+		return elements[p.type].HeatConduct == 0 || (p.type == PT_HSWC && p.life != 10) || ((p.type == PT_PIPE || p.type == PT_PPIP) && (p.tmp & PFLAG_CAN_CONDUCT) == 0);
+	}
+
+	float HeatCapacityOf(const Particle &p) const
+	{
+		if ((p.type == PT_PIPE || p.type == PT_PPIP) && IsElement(p.ctype))
+			return elements[p.type].HeatCapacity + elements[p.ctype].HeatCapacity;
+		else
+			return elements[p.type].HeatCapacity;
 	}
 
 };

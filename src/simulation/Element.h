@@ -7,6 +7,10 @@
 #include "ElementNumbers.h"
 #include <memory>
 
+#define ELEMENT_NUMBERS_ENUMERATE(name, id) constexpr int PT_ ## name = id;
+ELEMENT_NUMBERS(ELEMENT_NUMBERS_ENUMERATE);
+#undef ELEMENT_NUMBERS_ENUMERATE
+
 class Simulation;
 class Renderer;
 struct GraphicsFuncContext;
