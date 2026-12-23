@@ -345,6 +345,18 @@ void Air::update_air(void)
 			}
 		}
 
+		if (vorticityCoeff > 0.0f)
+		{
+			// vx and vy don't change in the loop below, so compute this once per cell rather than for every neighbour
+			for (auto y=0; y<YCELLS; y++)
+			{
+				for (auto x=0; x<XCELLS; x++)
+				{
+					vort[y][x] = vorticityBmap(sim, y, x);
+				}
+			}
+		}
+
 		for (auto y=0; y<YCELLS; y++) //update velocity and pressure
 		{
 			for (auto x=0; x<XCELLS; x++)
@@ -441,10 +453,11 @@ void Air::update_air(void)
 				//Vorticity confinement
 				if (vorticityCoeff > 0.0f && x > 1 && x < XCELLS-2 && y > 1 && y < YCELLS-2)
 				{
-					auto dwx = (std::abs(vorticityBmap(sim, y, x+1)) - std::abs(vorticityBmap(sim, y, x-1)))*0.5f;
-					auto dwy = (std::abs(vorticityBmap(sim, y+1, x)) - std::abs(vorticityBmap(sim, y-1, x)))*0.5f;
-					auto norm = std::hypot(dwx, dwy);
-					auto w = vorticityBmap(sim, y, x);
+					auto dwx = (std::abs(vort[y][x+1]) - std::abs(vort[y][x-1]))*0.5f;
+					auto dwy = (std::abs(vort[y+1][x]) - std::abs(vort[y-1][x]))*0.5f;
+					// like std::hypot, but inlineable; double keeps the result the same
+					auto norm = float(std::sqrt(double(dwx)*dwx + double(dwy)*dwy));
+					auto w = vort[y][x];
 
 					dx += vorticityCoeff/5.0f * dwy / (norm + 0.001f) * w;
 					dy += vorticityCoeff/5.0f * (-dwx) / (norm + 0.001f) * w;
@@ -572,4 +585,5 @@ Air::Air(Simulation & simulation):
 	std::fill(&ohv   [0][0], &ohv   [0][0] + NCELL, 0.0f);
 	std::fill(&sim.pv[0][0], &sim.pv[0][0] + NCELL, 0.0f);
 	std::fill(&opv   [0][0], &opv   [0][0] + NCELL, 0.0f);
+	std::fill(&vort  [0][0], &vort  [0][0] + NCELL, 0.0f);
 }

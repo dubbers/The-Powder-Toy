@@ -49,7 +49,8 @@ static int update(UPDATE_FUNC_ARGS)
 {
 	auto &sd = SimulationData::CRef();
 	auto &can_move = sd.can_move;
-	for (auto rx = -2; rx <= 2; rx++)
+	auto reactive = AnyNearby<2, PT_FIRE, PT_PLSM>(pmap, x, y);
+	for (auto rx = -2; rx <= 2 && reactive; rx++)
 	{
 		for (auto ry = -2; ry <= 2; ry++)
 		{
