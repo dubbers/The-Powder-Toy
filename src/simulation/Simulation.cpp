@@ -2420,10 +2420,15 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 
 		if ((elements[t].Properties&TYPE_LIQUID) && (t!=PT_GEL || gel_scale > (1 + rng.between(0, 254))))
 		{
-			float convGravX, convGravY;
-			GetGravityField(x, y, -2.0f, -2.0f, convGravX, convGravY);
-			auto offsetX = std::clamp(int(std::round(convGravX + x)), x-1, x+1);
-			auto offsetY = std::clamp(int(std::round(convGravY + y)), y-1, y+1);
+			auto offsetX = x;
+			auto offsetY = y-1;
+			if (grav || gravityMode != GRAV_VERTICAL) // otherwise the below always yields the position directly above
+			{
+				float convGravX, convGravY;
+				GetGravityField(x, y, -2.0f, -2.0f, convGravX, convGravY);
+				offsetX = std::clamp(int(std::round(convGravX + x)), x-1, x+1);
+				offsetY = std::clamp(int(std::round(convGravY + y)), y-1, y+1);
+			}
 			// Some heat convection for liquids
 			if (offsetX != x || offsetY != y)
 			{
@@ -2462,6 +2467,10 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 			// Every pair of elements that refuses to exchange heat (see below) has the current particle be one of these
 			bool mayRefuse = t == PT_FILT || t == PT_BRAY || t == PT_PHOT || t == PT_BIZR || t == PT_BIZRG || t == PT_ELEC || t == PT_DEUT || t == PT_HSWC;
 
+			// The heat properties of these depend on more than just their type
+			bool plainHeat = !mayRefuse && t != PT_PIPE && t != PT_PPIP;
+			auto ownHc = sd.HeatCapacityOf(parts[i]);
+
 			for (auto j=0; j<8; j++)
 			{
 				surround_hconduct[j] = i;
@@ -2471,6 +2480,15 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 					continue;
 
 				auto rt = TYP(r);
+
+				if (plainHeat && rt == t && parts[ID(r)].type == t)
+				{
+					// Same type as the current particle, which is known to conduct
+					surround_hconduct[j] = ID(r);
+					c_heat += parts[ID(r)].temp*ownHc;
+					hc_total += ownHc;
+					continue;
+				}
 
 				// Check if we can conduct heat
 				if (!rt || sd.IsHeatInsulator(parts[ID(r)])
@@ -2489,9 +2507,8 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 			}
 
 			// Add the current particle
-			auto hc = sd.HeatCapacityOf(parts[i]);
-			c_heat += parts[i].temp*hc;
-			hc_total += hc;
+			c_heat += parts[i].temp*ownHc;
+			hc_total += ownHc;
 
 			// Equilibrium temperature
 			float pt = restrict_flt(c_heat / hc_total, MIN_TEMP, MAX_TEMP);
@@ -2790,6 +2807,7 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 		pv[y/CELL][x/CELL] += 0.25f * CFDS;
 	}
 
+	if (elements[t].HighPressureTransition != NT || elements[t].LowPressureTransition != NT)
 	{
 		auto s = 1;
 		auto gravtot = std::abs(gravOut.forceX[Vec2{ x, y } / CELL]) +
