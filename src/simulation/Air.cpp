@@ -587,3 +587,69 @@ Air::Air(Simulation & simulation):
 	std::fill(&opv   [0][0], &opv   [0][0] + NCELL, 0.0f);
 	std::fill(&vort  [0][0], &vort  [0][0] + NCELL, 0.0f);
 }
+
+Air::~Air()
+{
+	if (worker.joinable())
+	{
+		FinishUpdate();
+		{
+			std::unique_lock lk(workerMx);
+			workerStop = true;
+		}
+		workerCv.notify_all();
+		worker.join();
+	}
+}
+
+void Air::StartUpdate(bool ambientHeat)
+{
+	if (!worker.joinable())
+	{
+		worker = std::thread([this]() {
+			std::unique_lock lk(workerMx);
+			while (true)
+			{
+				workerCv.wait(lk, [this]() {
+					return workerBusy || workerStop;
+				});
+				if (workerStop)
+				{
+					break;
+				}
+				lk.unlock();
+				// use the same rounding and denormal handling as the caller, so results don't depend on the thread
+				std::fesetenv(&workerFenv);
+				update_air();
+				if (workerAmbientHeat)
+				{
+					update_airh();
+				}
+				lk.lock();
+				workerBusy = false;
+				workerCv.notify_all();
+			}
+		});
+	}
+	{
+		std::unique_lock lk(workerMx);
+		std::fegetenv(&workerFenv);
+		workerAmbientHeat = ambientHeat;
+		workerBusy = true;
+	}
+	updateInProgress = true;
+	workerCv.notify_all();
+}
+
+void Air::FinishUpdate()
+{
+	if (!updateInProgress)
+	{
+		return;
+	}
+	std::unique_lock lk(workerMx);
+	workerCv.wait(lk, [this]() {
+		return !workerBusy;
+	});
+	updateInProgress = false;
+}

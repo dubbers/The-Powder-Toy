@@ -297,4 +297,5 @@ private:
 	void ResetNewtonianGravity(GravityInput newGravIn, GravityOutput newGravOut);
 	void DispatchNewtonianGravity();
 	void UpdateGravityMask();
+	bool UpdateAirInBackground() const;
 };

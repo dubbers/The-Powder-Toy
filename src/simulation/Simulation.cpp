@@ -17,6 +17,7 @@
 #include "elements/FILT.h"
 #include "elements/PRTI.h"
 #include "elements/PLNT.h"
+#include <thread>
 #include <iostream>
 #include <numbers>
 #include <set>
@@ -3369,6 +3370,14 @@ void Simulation::RecalcFreeParticles(bool do_life_dec)
 	NUM_PARTS = 0;
 	auto &sd = SimulationData::CRef();
 	auto &elements = sd.elements;
+	auto killPart = [this, &elements](int i) {
+		auto t = parts[i].type;
+		if (t >= 0 && t < PT_NUM && elements[t].ChangeType)
+		{
+			air->FinishUpdate(); // the callback may be a Lua function that accesses air
+		}
+		kill_part(i);
+	};
 	//the particle loop that resets the pmap/photon maps every frame, to update them.
 	for (int i = 0; i < parts.active; i++)
 	{
@@ -3406,7 +3415,7 @@ void Simulation::RecalcFreeParticles(bool do_life_dec)
 		{
 			if (t<0 || t>=PT_NUM || !elements[t].Enabled)
 			{
-				kill_part(i);
+				killPart(i);
 				continue;
 			}
 
@@ -3418,14 +3427,14 @@ void Simulation::RecalcFreeParticles(bool do_life_dec)
 				if (parts[i].life<=0 && (elem_properties&(PROP_LIFE_KILL_DEC|PROP_LIFE_KILL)))
 				{
 					// kill on change to no life
-					kill_part(i);
+					killPart(i);
 					continue;
 				}
 			}
 			else if (parts[i].life<=0 && (elem_properties&PROP_LIFE_KILL) && !(inBounds && bmap[y/CELL][x/CELL] == WL_STASIS && emap[y/CELL][x/CELL]<8))
 			{
 				// kill if no life
-				kill_part(i);
+				killPart(i);
 				continue;
 			}
 		}
@@ -3738,18 +3747,35 @@ void Simulation::UpdateGravityMask()
 	}
 }
 
+// Whether air can be updated while BeforeSim does everything up to and including RecalcFreeParticles
+bool Simulation::UpdateAirInBackground() const
+{
+#ifdef __EMSCRIPTEN__
+	return false; // threads are a limited resource there
+#else
+	static const bool multipleCores = std::thread::hardware_concurrency() > 1;
+	return multipleCores &&
+	       NUM_PARTS >= 20000 && // with fewer particles, there isn't enough to do in the meantime to make up for the overhead
+	       !(aheat_enable && grav); // update_airh reads gravOut, which DispatchNewtonianGravity changes
+#endif
+}
+
 //updates pmap, gol, and some other simulation stuff (but not particles)
 void Simulation::BeforeSim(bool willUpdate)
 {
 	if (willUpdate)
 	{
+		if (UpdateAirInBackground())
+		{
+			air->StartUpdate(aheat_enable);
+		}
+		else
 		{
 			FrameTime::Span span(frameTime, "Air::update_air");
 			air->update_air();
+			if (aheat_enable)
+				air->update_airh();
 		}
-
-		if(aheat_enable)
-			air->update_airh();
 
 		DispatchNewtonianGravity();
 		// gravIn::mass is now potentially garbage, which is ok, we were going to clear it for the frame anyway
@@ -3783,6 +3809,11 @@ void Simulation::BeforeSim(bool willUpdate)
 
 	if (debug_nextToUpdate == 0)
 		RecalcFreeParticles(willUpdate);
+
+	{
+		FrameTime::Span span(frameTime, "Air::FinishUpdate");
+		air->FinishUpdate();
+	}
 
 	if (willUpdate)
 	{

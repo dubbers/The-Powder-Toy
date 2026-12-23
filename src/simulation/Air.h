@@ -1,5 +1,9 @@
 #pragma once
 #include "SimulationConfig.h"
+#include <cfenv>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 class Simulation;
 struct RenderableSimulation;
@@ -32,4 +36,20 @@ public:
 	void Invert();
 	void ApproximateBlockAirMaps(Rect<int> targetBlocks);
 	Air(Simulation & sim);
+	~Air();
+
+	// Run update_air, and update_airh if needed, on another thread. Until FinishUpdate returns, nothing else may
+	// write anything these functions read, or access anything they write.
+	void StartUpdate(bool ambientHeat);
+	void FinishUpdate(); // does nothing if there is no update in progress
+
+private:
+	std::thread worker; // started by the first StartUpdate
+	std::mutex workerMx;
+	std::condition_variable workerCv;
+	bool workerBusy = false;
+	bool workerStop = false;
+	bool workerAmbientHeat = false;
+	bool updateInProgress = false; // only used by the thread that calls StartUpdate and FinishUpdate
+	std::fenv_t workerFenv;
 };
