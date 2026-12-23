@@ -1,0 +1,10 @@
+/build*/
+/bench
+/bench.*
+!/bench.cpp
+!/bench.sh
+/run/*
+!/run/powder.pref
+!/build.sh
+!/compare.py
+!/profile.sh
