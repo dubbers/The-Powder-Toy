@@ -55,7 +55,7 @@ static int update(UPDATE_FUNC_ARGS)
 			if (rx || ry)
 			{
 				auto r = pmap[y+ry][x+rx];
-				if (!r)
+				if (!r || TYP(r) == PT_WATR) // nothing below reacts with WATR; this is the common case inside a body of water
 					continue;
 				if (TYP(r)==PT_SALT && sim->rng.chance(1, 50))
 				{

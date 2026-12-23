@@ -252,7 +252,24 @@ public:
 	void CreateBox(int p, int x1, int y1, int x2, int y2, int c, int flags);
 	int FloodParts(int x, int y, int c, int cm, int flags);
 
-	void GetGravityField(int x, int y, float particleGrav, float newtonGrav, float & pGravX, float & pGravY) const;
+	void GetNonVerticalGravityField(int x, int y, float particleGrav, float & pGravX, float & pGravY) const;
+	void GetGravityField(int x, int y, float particleGrav, float newtonGrav, float & pGravX, float & pGravY) const
+	{
+		if (gravityMode == GRAV_VERTICAL) // by far the most common case, keep it inlineable
+		{
+			pGravX = 0;
+			pGravY = particleGrav;
+		}
+		else
+		{
+			GetNonVerticalGravityField(x, y, particleGrav, pGravX, pGravY);
+		}
+		if (newtonGrav)
+		{
+			pGravX += newtonGrav * gravOut.forceX[Vec2{ x, y } / CELL];
+			pGravY += newtonGrav * gravOut.forceY[Vec2{ x, y } / CELL];
+		}
+	}
 
 	int get_wavelength_bin(int *wm);
 	struct GetNormalResult

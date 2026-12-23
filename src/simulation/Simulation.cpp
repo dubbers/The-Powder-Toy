@@ -33,7 +33,7 @@ namespace
 			float pGravX = 0;
 			float pGravY = 0;
 		};
-		void MovementPhase(int i, Neighbourhood neighbourhood);
+		void MovementPhase(int i, const Neighbourhood &neighbourhood);
 		Neighbourhood GetNeighbourhood(int i) const;
 		bool TransitionPhase(int i, const Neighbourhood &neighbourhood);
 
@@ -2082,7 +2082,7 @@ void Simulation::create_cherenkov_photon(int pp)//photons from NEUT going throug
 	parts[i].vy *= r;
 }
 
-void Simulation::GetGravityField(int x, int y, float particleGrav, float newtonGrav, float & pGravX, float & pGravY) const
+void Simulation::GetNonVerticalGravityField(int x, int y, float particleGrav, float & pGravX, float & pGravY) const
 {
 	switch (gravityMode)
 	{
@@ -2113,11 +2113,6 @@ void Simulation::GetGravityField(int x, int y, float particleGrav, float newtonG
 		pGravX = particleGrav * customGravityX;
 		pGravY = particleGrav * customGravityY;
 		break;
-	}
-	if (newtonGrav)
-	{
-		pGravX += newtonGrav * gravOut.forceX[Vec2{ x, y } / CELL];
-		pGravY += newtonGrav * gravOut.forceY[Vec2{ x, y } / CELL];
 	}
 }
 
@@ -2464,6 +2459,8 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 			auto hc_total = 0.0f; // Total heat capacity of elements involved
 			auto c_heat = 0.0f; // Total heat distributed between elements
 			int surround_hconduct[8]; // IDs of elements which exchange heat
+			// Every pair of elements that refuses to exchange heat (see below) has the current particle be one of these
+			bool mayRefuse = t == PT_FILT || t == PT_BRAY || t == PT_PHOT || t == PT_BIZR || t == PT_BIZRG || t == PT_ELEC || t == PT_DEUT || t == PT_HSWC;
 
 			for (auto j=0; j<8; j++)
 			{
@@ -2477,12 +2474,12 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 
 				// Check if we can conduct heat
 				if (!rt || sd.IsHeatInsulator(parts[ID(r)])
-				        || (t == PT_FILT && (rt == PT_BRAY || rt == PT_BIZR || rt == PT_BIZRG))
+				        || (mayRefuse && ((t == PT_FILT && (rt == PT_BRAY || rt == PT_BIZR || rt == PT_BIZRG))
 				        || (rt == PT_FILT && (t == PT_BRAY || t == PT_PHOT || t == PT_BIZR || t == PT_BIZRG))
 				        || (t == PT_ELEC && rt == PT_DEUT)
 				        || (t == PT_DEUT && rt == PT_ELEC)
 				        || (t == PT_HSWC && rt == PT_FILT && parts[i].tmp == 1)
-				        || (t == PT_FILT && rt == PT_HSWC && parts[ID(r)].tmp == 1))
+				        || (t == PT_FILT && rt == PT_HSWC && parts[ID(r)].tmp == 1))))
 					continue;
 
 				surround_hconduct[j] = ID(r);
@@ -2861,7 +2858,7 @@ bool SimulationImpl::TransitionPhase(int i, const Neighbourhood &neighbourhood)
 	return transitionOccurred;
 }
 
-void SimulationImpl::MovementPhase(int i, Neighbourhood neighbourhood)
+void SimulationImpl::MovementPhase(int i, const Neighbourhood &neighbourhood)
 {
 	auto &sd = SimulationData::CRef();
 	auto &elements = sd.elements;
