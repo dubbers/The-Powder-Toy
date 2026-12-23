@@ -49,7 +49,8 @@ void Element::Element_WTRV()
 
 static int update(UPDATE_FUNC_ARGS)
 {
-	for (auto rx = -1; rx <= 1; rx++)
+	auto reactive = AnyNearby<1, PT_RBDM, PT_LRBD>(pmap, x, y);
+	for (auto rx = -1; rx <= 1 && reactive; rx++)
 	{
 		for (auto ry = -1; ry <= 1; ry++)
 		{

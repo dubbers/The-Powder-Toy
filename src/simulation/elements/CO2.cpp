@@ -47,7 +47,9 @@ void Element::Element_CO2()
 
 static int update(UPDATE_FUNC_ARGS)
 {
-	for (auto rx = -1; rx <= 1; rx++)
+	// ctype 5 also reacts with empty space
+	auto reactive = parts[i].ctype == 5 || AnyNearby<1, PT_FIRE, PT_WATR, PT_DSTW>(pmap, x, y);
+	for (auto rx = -1; rx <= 1 && reactive; rx++)
 	{
 		for (auto ry = -1; ry <= 1; ry++)
 		{

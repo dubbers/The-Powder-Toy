@@ -162,6 +162,7 @@ int Element_FIRE_update(UPDATE_FUNC_ARGS)
 	default:
 		break;
 	}
+	int inertType = PT_NONE; // most recently seen type that nothing in the loop below applies to
 	for (auto rx = -2; rx <= 2; rx++)
 	{
 		for (auto ry = -2; ry <= 2; ry++)
@@ -172,6 +173,14 @@ int Element_FIRE_update(UPDATE_FUNC_ARGS)
 				if (!r)
 					continue;
 				auto rt = TYP(r);
+				if (rt == inertType)
+					continue;
+				if (!(elements[rt].Flammable || rt == PT_THRM || rt == PT_COAL || rt == PT_BCOL ||
+				      (t == PT_LAVA && (rt == PT_LAVA || rt == PT_O2 || rt == PT_HEAC || rt == PT_GLAS))))
+				{
+					inertType = rt;
+					continue;
+				}
 
 				//THRM burning
 				if (rt==PT_THRM && (t==PT_FIRE || t==PT_PLSM || t==PT_LAVA))

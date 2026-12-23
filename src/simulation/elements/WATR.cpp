@@ -48,14 +48,15 @@ void Element::Element_WATR()
 
 static int update(UPDATE_FUNC_ARGS)
 {
-	for (auto rx = -1; rx <= 1; rx++)
+	auto reactive = AnyNearby<1, PT_SALT, PT_RBDM, PT_LRBD, PT_FIRE, PT_SLTW, PT_ROCK>(pmap, x, y);
+	for (auto rx = -1; rx <= 1 && reactive; rx++)
 	{
 		for (auto ry = -1; ry <= 1; ry++)
 		{
 			if (rx || ry)
 			{
 				auto r = pmap[y+ry][x+rx];
-				if (!r || TYP(r) == PT_WATR) // nothing below reacts with WATR; this is the common case inside a body of water
+				if (!r)
 					continue;
 				if (TYP(r)==PT_SALT && sim->rng.chance(1, 50))
 				{
