@@ -6,7 +6,7 @@ import argparse, os, subprocess, sys
 ap = argparse.ArgumentParser(); ap.add_argument("--rounds", type=int, default=5); ap.add_argument("--frames", type=int, default=22)
 ap.add_argument("--only"); ap.add_argument("--save"); o = ap.parse_args()
 BASE = os.environ.get("BASE", "bench.baseline"); NEW = os.environ.get("NEW", "bench"); here = os.path.dirname(os.path.abspath(__file__)); env = dict(os.environ, BENCH_RAW="1")
-names = ["save", "save_render"] if o.save else "empty powder water gas solid_heat fire photons newtonian ambient_heat all_elements mixed mixed_render".split()
+names = ["save", "save_render"] if o.save else "empty powder water gas solid_heat fire photons newtonian ambient_heat all_elements reactions legacy newton_aheat mixed mixed_render".split()
 if o.only: names = [o.only]
 def run(exe, n):
     cmd = [f"{here}/{exe}", "--only", n, "--frames", str(o.frames), "--warmup", "10"] + (["--save", o.save] if o.save else [])
