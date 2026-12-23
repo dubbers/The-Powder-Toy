@@ -78,6 +78,42 @@ int main(int argc, char **argv)
 				if (p.type == PT_PIPE || p.type == PT_PPIP) { p.tmp |= i % 2; if (i % 3) p.ctype = PT_WATR; }
 			}
 		} },
+		{ "reactions", [](Simulation &s) {
+			// Fluids with a neighbour scan, sprinkled with everything they react with
+			struct Mix { int type, ctype; std::vector<int> with; };
+			std::vector<Mix> mixes{
+				{ PT_O2  , 0      , { PT_FIRE, PT_PLSM } },
+				{ PT_H2  , 0      , { PT_FIRE, PT_PLSM, PT_LAVA, PT_DESL, PT_O2 } },
+				{ PT_CO2 , 5      , { PT_FIRE, PT_WATR, PT_DSTW } },
+				{ PT_CO2 , 0      , { PT_FIRE, PT_WATR, PT_DSTW } },
+				{ PT_WTRV, PT_FIRE, { PT_RBDM, PT_LRBD } },
+				{ PT_WATR, 0      , { PT_SALT, PT_RBDM, PT_LRBD, PT_FIRE, PT_SLTW, PT_ROCK } },
+				{ PT_DSTW, 0      , { PT_SALT, PT_RBDM, PT_LRBD, PT_FIRE, PT_SLTW, PT_WATR } },
+				{ PT_FIRE, 0      , { PT_THRM, PT_COAL, PT_BCOL, PT_WOOD, PT_GUNP, PT_SPNG, PT_GAS } },
+				{ PT_PLSM, 0      , { PT_THRM, PT_COAL, PT_BCOL, PT_WOOD, PT_GUNP, PT_SPNG, PT_GAS } },
+			};
+			for (int c : { PT_NONE, PT_IRON, PT_STNE, PT_QRTZ, PT_CLST, PT_SLCN, PT_METL, PT_SALT, PT_HEAC, PT_ROCK, PT_GOLD })
+				mixes.push_back({ PT_LAVA, c, { PT_LAVA, PT_COAL, PT_BCOL, PT_O2, PT_HEAC, PT_GLAS, PT_THRM, PT_WOOD } });
+			const int lavaCtypes[] = { PT_CLST, PT_METL, PT_BMTL, PT_SALT, PT_GOLD };
+			for (int n = 0; n < int(mixes.size()); n++)
+			{
+				auto &m = mixes[n];
+				int x0 = 10 + n % 5 * 118, y0 = 10 + n / 5 * 90;
+				for (int y = y0; y < y0 + 80; y++) for (int x = x0; x < x0 + 110; x++)
+				{
+					int k = x * 7 + y * 13;
+					bool other = k % 11 == 0;
+					int t = other ? m.with[k / 11 % m.with.size()] : m.type;
+					int i = s.create_part(-3, x, y, t);
+					if (i < 0) continue;
+					if (!other) s.parts[i].ctype = m.ctype;
+					else if (t == PT_LAVA) s.parts[i].ctype = lavaCtypes[k % 5];
+					if (m.type == PT_LAVA) s.parts[i].temp = 3000.f;
+				}
+			}
+		} },
+		{ "legacy", [mixed](Simulation &s) { s.legacy_enable = 1; mixed(s); } },
+		{ "newton_aheat", [mixed](Simulation &s) { s.EnableNewtonianGravity(true); s.aheat_enable = 1; mixed(s); Fill(s, PT_GPMP, 540, 300, 560, 320, 1, 500.f); } },
 		{ "grav_radial", [mixed](Simulation &s) { s.gravityMode = GRAV_RADIAL; mixed(s); } },
 		{ "grav_custom", [mixed](Simulation &s) { s.gravityMode = GRAV_CUSTOM; s.customGravityX = 0.6f; s.customGravityY = -0.4f; mixed(s); } },
 		{ "grav_off", [mixed](Simulation &s) { s.gravityMode = GRAV_OFF; mixed(s); } },
